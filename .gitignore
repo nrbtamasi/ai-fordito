@@ -1,0 +1,3 @@
+# a titkos kulcs ne keruljon fel sehova
+.env
+__pycache__/

@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="hu">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AI fordító</title>
+<style>
+  :root { --hatter:#f5f6f8; --kartya:#fff; --szoveg:#1d2330; --halvany:#6b7385; --fo:#3355dd; --hiba:#c0392b; }
+  * { box-sizing: border-box; }
+  body { margin:0; font-family: system-ui, "Segoe UI", sans-serif; background:var(--hatter); color:var(--szoveg); }
+  main { max-width: 960px; margin: 40px auto; padding: 0 20px; }
+  h1 { margin: 0 0 4px; font-size: 1.6rem; }
+  p.al { margin: 0 0 24px; color: var(--halvany); }
+  .vezerlok { display:flex; gap:12px; flex-wrap:wrap; margin-bottom:12px; align-items:end; }
+  label { font-size:.85rem; color:var(--halvany); display:flex; flex-direction:column; gap:4px; }
+  select, textarea, button { font: inherit; }
+  select { padding:8px 10px; border:1px solid #d0d4dc; border-radius:8px; background:#fff; }
+  .panelek { display:grid; grid-template-columns: 1fr 1fr; gap:16px; }
+  @media (max-width: 700px) { .panelek { grid-template-columns: 1fr; } }
+  textarea { width:100%; min-height:260px; padding:14px; border:1px solid #d0d4dc; border-radius:10px; resize:vertical; background:var(--kartya); }
+  textarea[readonly] { background:#fbfbfd; }
+  button { padding:10px 20px; border:0; border-radius:8px; background:var(--fo); color:#fff; cursor:pointer; }
+  button:disabled { opacity:.6; cursor:wait; }
+  button.masodlagos { background:#e4e7ee; color:var(--szoveg); }
+  .allapot { margin-top:10px; min-height:1.4em; font-size:.9rem; color:var(--halvany); }
+  .allapot.hiba { color: var(--hiba); }
+</style>
+</head>
+<body>
+<main>
+  <h1>AI fordító</h1>
+  <p class="al">Írj be egy szöveget, válassz nyelvet és stílust – a fordítást a Google Gemini mesterséges intelligencia készíti.</p>
+
+  <div class="vezerlok">
+    <label>Célnyelv
+      <select id="nyelv">
+        <option>angol</option><option>német</option><option>francia</option><option>spanyol</option>
+        <option>olasz</option><option>magyar</option><option>japán</option><option>orosz</option>
+      </select>
+    </label>
+    <label>Stílus
+      <select id="stilus">
+        <option>semleges</option><option>hivatalos</option><option>közvetlen, baráti</option>
+        <option>egyszerű, gyerekeknek is érthető</option><option>tréfás</option>
+      </select>
+    </label>
+    <button id="gomb">Fordítás</button>
+    <button id="masol" class="masodlagos">Másolás</button>
+  </div>
+
+  <div class="panelek">
+    <textarea id="be" placeholder="Fordítandó szöveg…">Szia! Holnap délután ráérsz egy kávéra?</textarea>
+    <textarea id="ki" readonly placeholder="Itt jelenik meg a fordítás."></textarea>
+  </div>
+  <div id="allapot" class="allapot"></div>
+</main>
+
+<script>
+  const $ = (id) => document.getElementById(id);
+  const allapot = (szoveg, hiba = false) => { $("allapot").textContent = szoveg; $("allapot").className = "allapot" + (hiba ? " hiba" : ""); };
+
+  async function fordit() {
+    const szoveg = $("be").value.trim();
+    if (!szoveg) return allapot("Adj meg fordítandó szöveget.", true);
+    $("gomb").disabled = true;
+    allapot("Az AI dolgozik…");
+    try {
+      const v = await fetch("/api/forditas", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ szoveg, nyelv: $("nyelv").value, stilus: $("stilus").value }),
+      });
+      const adat = await v.json();
+      if (!v.ok) throw new Error(adat.hiba || "Ismeretlen hiba");
+      $("ki").value = adat.forditas;
+      allapot("Kész.");
+    } catch (e) {
+      allapot(e.message, true);
+    } finally {
+      $("gomb").disabled = false;
+    }
+  }
+
+  $("gomb").addEventListener("click", fordit);
+  $("be").addEventListener("keydown", (e) => { if (e.key === "Enter" && e.ctrlKey) fordit(); });
+  $("masol").addEventListener("click", async () => {
+    if (!$("ki").value) return;
+    await navigator.clipboard.writeText($("ki").value);
+    allapot("Vágólapra másolva.");
+  });
+</script>
+</body>
+</html>
